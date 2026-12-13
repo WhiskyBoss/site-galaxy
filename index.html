@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>站點宇宙地圖 Site Galaxy</title>
+<meta name="description" content="所有 Kavalan-Whisky 網站化作一座螺旋星系：每站一星，拖曳平移、縮放、搜尋飛向星星，點擊開啟站點。">
+<style>
+:root{--bg:#05060f;--panel:#10122b;--panel2:#0a0b20;--ink:#eef0ff;--mut:#a6abd6;--acc:#ffd166;--acc2:#5ec8ff;--line:#2a2c5e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 540px at 15% -10%,#2a1d5e 0,transparent 60%),radial-gradient(800px 480px at 95% 0,#123a5e 0,transparent 55%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 14px 40px}
+header h1{margin:.2em 0 .1em;font-size:clamp(1.6rem,5vw,2.5rem)}
+header h1 .en{color:var(--acc);font-size:.52em;display:block;letter-spacing:.2em;text-transform:uppercase}
+.sub{color:var(--mut);max-width:52em;margin:.3em 0 .8em}
+.count{display:inline-block;background:#1d1e4d;border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-weight:700;font-variant-numeric:tabular-nums}
+.count b{color:var(--acc)}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.searchbox{flex:1 1 220px;display:flex;gap:6px}
+input[type=search]{flex:1;min-width:0;background:#07081c;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:1rem}
+input[type=search]:focus{outline:2px solid var(--acc2);outline-offset:1px}
+button{background:#1d1e4d;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.95rem;min-height:40px}
+button:hover,button.on{background:var(--acc);color:#241a02;border-color:var(--acc);font-weight:700}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{padding:5px 11px;font-size:.88rem;min-height:34px}
+.chip .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.chip .n{color:var(--mut);font-size:.82em;margin-left:4px}
+.chip.off{opacity:.38;text-decoration:line-through}
+.chip.off:hover{background:#1d1e4d;color:var(--ink);border-color:var(--line);font-weight:400}
+#mapWrap{position:relative;margin-top:12px}
+canvas#galaxy{display:block;width:100%;height:min(68vh,640px);min-height:380px;background:#03030d;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:grab}
+canvas#galaxy:active{cursor:grabbing}
+#tooltip{position:absolute;pointer-events:none;background:rgba(10,11,34,.94);border:1px solid var(--acc);border-radius:10px;padding:7px 11px;font-size:.9rem;max-width:min(260px,80%);transform:translate(-50%,calc(-100% - 14px));z-index:3;box-shadow:0 6px 24px rgba(0,0,0,.55)}
+#tooltip .tname{font-weight:800}
+#tooltip .tmeta{color:var(--mut);font-size:.82rem}
+.hint{color:var(--mut);font-size:.88rem;margin:10px 2px 0}
+#results{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#results:empty{display:none}
+#results button{font-size:.88rem;padding:5px 11px;min-height:34px}
+#results .more{color:var(--mut);font-size:.88rem;align-self:center}
+#listView h3{margin:18px 0 6px;font-size:1rem}
+#listView h3 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+#listView h3 .n{color:var(--mut);font-weight:400;font-size:.85em}
+#listView ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:1fr}
+@media(min-width:700px){#listView ul{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){#listView ul{grid-template-columns:1fr 1fr 1fr}}
+#listView a{display:block;background:#0a0b26;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--ink);text-decoration:none}
+#listView a:hover{border-color:var(--acc)}
+#listView a small{display:block;color:var(--mut);font-size:.8rem}
+.empty{color:var(--mut);padding:18px 4px}
+[hidden]{display:none!important}
+footer{color:var(--mut);font-size:.85rem;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1><span class="en">Site Galaxy</span>🌌 站點宇宙地圖</h1>
+<p class="sub">所有網站化作一座螺旋星系：<b>每一站是一顆星</b>，同分類的星連成星座旋臂。拖曳平移、滾輪或雙指縮放，懸停看站名，點擊星星開啟該站；也可以搜尋名字，直接飛過去。</p>
+<span class="count" id="count" role="status" aria-live="polite">載入星圖中…</span>
+</header>
+
+<section class="card" aria-label="星圖控制">
+<div class="controls">
+<div class="searchbox">
+<input type="search" id="search" placeholder="🔍 搜尋站名／repo／分類，例如：威士忌、fluid、天文" aria-label="搜尋站點">
+<button id="clearSearch" type="button" aria-label="清除搜尋">清除</button>
+</div>
+<button id="viewMap" type="button" class="on" aria-pressed="true">🌌 星圖</button>
+<button id="viewList" type="button" aria-pressed="false">☰ 清單</button>
+<button id="zoomIn" type="button" aria-label="放大">＋</button>
+<button id="zoomOut" type="button" aria-label="縮小">－</button>
+<button id="zoomReset" type="button">重設視角</button>
+</div>
+<div class="chips" id="chips" aria-label="分類篩選"></div>
+<div id="results" aria-label="搜尋結果"></div>
+
+<div id="mapWrap">
+<canvas id="galaxy" tabindex="0" role="img" aria-label="站點星系圖：拖曳平移、滾輪縮放、點擊星星開啟站點；鍵盤方向鍵平移、加減縮放、Enter 開啟已選站點。亦可切換清單檢視。"></canvas>
+<div id="tooltip" hidden></div>
+</div>
+<p class="hint" id="hint">操作：拖曳平移 · 滾輪／雙指捏合／＋－縮放 · 懸停或點一下看站名 · 點擊星星（觸控點第二下）在新分頁開啟 · 星越大越接近旗艦站。</p>
+
+<div id="listView" hidden aria-label="站點清單（依分類分組）"></div>
+</section>
+
+<footer>
+<p><b>免責聲明：</b>本站為個人非營利作品，僅供教育與資訊用途。星圖中星星的位置、大小與星座連線皆為藝術化示意，不代表站點的重要性、品質或任何真實天文位置；各連結指向 Kavalan-Whisky 在 GitHub Pages 上的個人站點，內容以各站實際頁面為準，可能隨時更新、更名或下線，本站不保證連結永遠有效。點擊連結將在新分頁開啟外部網站。</p>
+<p>新增站點只需在原始碼的 <code>SITES</code> 陣列加一行 <code>{repo, name, cat}</code>，星星位置會自動以 repo 名稱種子產生。</p>
+</footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   SITES —— 站點清單（要加新站，往這個陣列加一行即可）
+   每筆：{repo:'GitHub repo 名', name:'中文站名', cat:'分類'}
+   網址自動推導：https://kavalan-whisky.github.io/<repo>/
+   分類須為下方 CATEGORIES 之一；新分類先在 CATEGORIES 加顏色。
+   ================================================================ */
+const SITES=[
+  /* ---- Batch A：既有站點（89） ---- */
+  {repo:"flight",name:"飛行模擬器",cat:"旗艦"},
+  {repo:"whisky-map",name:"威士忌酒廠地圖",cat:"飲食"},
+  {repo:"5000",name:"God Mode 儀表板",cat:"旗艦"},
+  {repo:"Law",name:"中華民國法條查詢",cat:"工具"},
+  {repo:"MERIDIAN",name:"MERIDIAN 獨立製錶",cat:"趣味"},
+  {repo:"gacha",name:"金光祈願抽卡",cat:"遊戲"},
+  {repo:"stocks",name:"股市資訊看板",cat:"生活"},
+  {repo:"darts",name:"射飛鏢",cat:"遊戲"},
+  {repo:"stock-calculator",name:"股票股數計算機",cat:"生活"},
+  {repo:"tw-earthquake",name:"台灣地震地圖",cat:"台灣資料"},
+  {repo:"youbike-nearby",name:"YouBike 即時站點",cat:"台灣資料"},
+  {repo:"tw-aqi",name:"台灣空氣品質",cat:"台灣資料"},
+  {repo:"twd-fx",name:"台幣匯率與旅遊預算",cat:"生活"},
+  {repo:"train-countdown",name:"火車時刻表倒數",cat:"台灣資料"},
+  {repo:"image-toolbox",name:"圖片工具箱",cat:"工具"},
+  {repo:"pdf-tools",name:"PDF 工具",cat:"工具"},
+  {repo:"password-qr",name:"密碼與 QR 產生器",cat:"工具"},
+  {repo:"tw-rain",name:"台灣即時雨量",cat:"台灣資料"},
+  {repo:"typhoon-sim",name:"颱風路徑模擬",cat:"台灣資料"},
+  {repo:"island-ferry",name:"離島船班與海象",cat:"台灣資料"},
+  {repo:"baiyue-weather",name:"百岳天氣",cat:"台灣資料"},
+  {repo:"surf-tide",name:"潮汐與衝浪",cat:"台灣資料"},
+  {repo:"birding-map",name:"賞鳥熱點地圖",cat:"台灣資料"},
+  {repo:"flower-season",name:"花季追蹤",cat:"台灣資料"},
+  {repo:"night-market",name:"夜市美食地圖",cat:"飲食"},
+  {repo:"bubble-tea-cal",name:"手搖飲熱量計算機",cat:"飲食"},
+  {repo:"tw-terrain-3d",name:"台灣 3D 地形",cat:"台灣資料"},
+  {repo:"tw-admin-history",name:"台灣行政區沿革",cat:"台灣資料"},
+  {repo:"tw-temples",name:"台灣廟宇地圖",cat:"台灣資料"},
+  {repo:"tw-heritage",name:"台灣文化資產",cat:"台灣資料"},
+  {repo:"tw-old-streets",name:"台灣老街",cat:"台灣資料"},
+  {repo:"tw-lighthouses",name:"台灣燈塔",cat:"台灣資料"},
+  {repo:"tw-hot-springs",name:"台灣溫泉",cat:"台灣資料"},
+  {repo:"tw-waterfalls",name:"台灣瀑布",cat:"台灣資料"},
+  {repo:"tw-islands-guide",name:"台灣離島指南",cat:"台灣資料"},
+  {repo:"tw-place-names",name:"台灣地名由來",cat:"台灣資料"},
+  {repo:"tw-monopoly",name:"台灣大富翁",cat:"遊戲"},
+  {repo:"three-kingdoms",name:"三國策略",cat:"遊戲"},
+  {repo:"tower-defense-tw",name:"台灣塔防",cat:"遊戲"},
+  {repo:"platformer-maker",name:"平台跳躍製作器",cat:"遊戲"},
+  {repo:"taiko-rhythm",name:"太鼓節奏遊戲",cat:"遊戲"},
+  {repo:"tw-mahjong",name:"台灣麻將",cat:"遊戲"},
+  {repo:"big-two",name:"大老二",cat:"遊戲"},
+  {repo:"text-rpg",name:"文字 RPG",cat:"遊戲"},
+  {repo:"city-builder",name:"城市建造者",cat:"遊戲"},
+  {repo:"farm-tycoon",name:"農場大亨",cat:"遊戲"},
+  {repo:"web-piano",name:"網頁鋼琴",cat:"音樂創作"},
+  {repo:"beat-maker-pro",name:"節拍製作器",cat:"音樂創作"},
+  {repo:"guitar-master",name:"吉他大師",cat:"音樂創作"},
+  {repo:"music-theory",name:"音樂理論",cat:"音樂創作"},
+  {repo:"pixel-studio",name:"像素畫工作室",cat:"生成藝術"},
+  {repo:"vector-draw",name:"向量繪圖",cat:"生成藝術"},
+  {repo:"comic-maker",name:"漫畫製作器",cat:"生成藝術"},
+  {repo:"novel-writer",name:"小說寫作助手",cat:"趣味"},
+  {repo:"tw-history-timeline",name:"台灣歷史時間軸",cat:"台灣資料"},
+  {repo:"geo-challenge",name:"地理挑戰",cat:"學習"},
+  {repo:"periodic-table-pro",name:"元素週期表",cat:"化學生物"},
+  {repo:"human-anatomy",name:"人體解剖",cat:"化學生物"},
+  {repo:"star-map",name:"星圖",cat:"天文"},
+  {repo:"physics-lab",name:"物理實驗室",cat:"模擬物理"},
+  {repo:"code-classroom",name:"程式教室",cat:"電腦科學"},
+  {repo:"typing-arena",name:"打字競技場",cat:"學習"},
+  {repo:"mental-math",name:"心算訓練",cat:"學習"},
+  {repo:"idiom-dictionary",name:"成語辭典",cat:"學習"},
+  {repo:"tw-income-tax",name:"台灣綜合所得稅",cat:"生活"},
+  {repo:"tw-labor-insurance",name:"台灣勞保計算",cat:"生活"},
+  {repo:"mortgage-pro",name:"房貸計算機",cat:"生活"},
+  {repo:"car-cost-compare",name:"養車成本比較",cat:"生活"},
+  {repo:"moving-checklist",name:"搬家清單",cat:"生活"},
+  {repo:"wedding-planner",name:"婚禮規劃",cat:"生活"},
+  {repo:"trip-planner-tw",name:"台灣旅遊規劃",cat:"生活"},
+  {repo:"camping-checklist",name:"露營清單",cat:"生活"},
+  {repo:"gym-program",name:"健身課表",cat:"生活"},
+  {repo:"sleep-cycle",name:"睡眠週期",cat:"生活"},
+  {repo:"fridge-recipes",name:"冰箱食材食譜",cat:"飲食"},
+  {repo:"tw-snacks",name:"台灣小吃",cat:"飲食"},
+  {repo:"coffee-brew",name:"咖啡沖煮",cat:"飲食"},
+  {repo:"cocktail-recipes",name:"調酒食譜",cat:"飲食"},
+  {repo:"whisky-journal",name:"威士忌品飲日誌",cat:"飲食"},
+  {repo:"fortune-telling",name:"算命占卜",cat:"趣味"},
+  {repo:"name-fortune",name:"姓名學",cat:"趣味"},
+  {repo:"dream-dictionary",name:"解夢辭典",cat:"趣味"},
+  {repo:"pet-voice",name:"寵物聲音",cat:"趣味"},
+  {repo:"time-capsule",name:"時光膠囊",cat:"趣味"},
+  {repo:"world-globe-clock",name:"世界地球儀時鐘",cat:"工具"},
+  {repo:"twd-history",name:"台幣歷史",cat:"台灣資料"},
+  {repo:"tw-population",name:"台灣人口",cat:"台灣資料"},
+  {repo:"tw-earthquake-history",name:"台灣地震歷史",cat:"台灣資料"},
+  {repo:"kavalan-portal",name:"Kavalan 站點總覽",cat:"旗艦"},
+  /* ---- Batch B：模擬／演算法／生成／音訊／化學生物（80） ---- */
+  {repo:"fluid-sim",name:"流體模擬",cat:"模擬物理"},
+  {repo:"cloth-physics",name:"布料物理",cat:"模擬物理"},
+  {repo:"soft-body",name:"軟體物理",cat:"模擬物理"},
+  {repo:"falling-sand",name:"落沙模擬",cat:"模擬物理"},
+  {repo:"n-body-gravity",name:"N 體重力",cat:"模擬物理"},
+  {repo:"wave-interference",name:"波的干涉",cat:"模擬物理"},
+  {repo:"ray-tracer",name:"光線追蹤",cat:"模擬物理"},
+  {repo:"em-field",name:"電磁場",cat:"模擬物理"},
+  {repo:"heat-diffusion",name:"熱擴散",cat:"模擬物理"},
+  {repo:"seismic-waves",name:"地震波",cat:"模擬物理"},
+  {repo:"solar-system-3d",name:"3D 太陽系",cat:"天文"},
+  {repo:"black-hole-lens",name:"黑洞重力透鏡",cat:"天文"},
+  {repo:"plate-tectonics",name:"板塊構造",cat:"模擬物理"},
+  {repo:"climate-model",name:"氣候模型",cat:"模擬物理"},
+  {repo:"tide-force",name:"潮汐力",cat:"天文"},
+  {repo:"orbital-mechanics",name:"軌道力學",cat:"天文"},
+  {repo:"exoplanet-transit",name:"系外行星凌日",cat:"天文"},
+  {repo:"galaxy-spiral",name:"銀河旋臂與暗物質",cat:"天文"},
+  {repo:"eclipse-predictor",name:"日月食預測",cat:"天文"},
+  {repo:"atmosphere-profile",name:"大氣剖面",cat:"模擬物理"},
+  {repo:"neural-playground",name:"神經網路遊樂場",cat:"演算法AI"},
+  {repo:"genetic-evolution",name:"遺傳演化演算法",cat:"演算法AI"},
+  {repo:"rl-agent",name:"強化學習代理",cat:"演算法AI"},
+  {repo:"pathfinding-viz",name:"路徑搜尋視覺化",cat:"演算法AI"},
+  {repo:"sorting-race",name:"排序演算法競賽",cat:"演算法AI"},
+  {repo:"fourier-draw",name:"傅立葉繪圖",cat:"演算法AI"},
+  {repo:"fractal-explorer",name:"碎形探索",cat:"生成藝術"},
+  {repo:"cellular-automata",name:"細胞自動機",cat:"演算法AI"},
+  {repo:"boids-flock",name:"鳥群模擬",cat:"演算法AI"},
+  {repo:"monte-carlo-pi",name:"蒙地卡羅估算 π",cat:"演算法AI"},
+  {repo:"cpu-simulator",name:"CPU 模擬器",cat:"電腦科學"},
+  {repo:"os-simulator",name:"作業系統模擬器",cat:"電腦科學"},
+  {repo:"compiler-toy",name:"玩具編譯器",cat:"電腦科學"},
+  {repo:"regex-engine",name:"正規表達式引擎",cat:"電腦科學"},
+  {repo:"git-visualizer",name:"Git 視覺化",cat:"電腦科學"},
+  {repo:"tcp-simulator",name:"TCP 模擬器",cat:"電腦科學"},
+  {repo:"btree-viz",name:"B 樹視覺化",cat:"電腦科學"},
+  {repo:"hash-mining",name:"雜湊挖礦",cat:"電腦科學"},
+  {repo:"turing-machine",name:"圖靈機",cat:"電腦科學"},
+  {repo:"chip8-emulator",name:"CHIP-8 模擬器",cat:"電腦科學"},
+  {repo:"raycast-fps",name:"光線投射 FPS",cat:"遊戲"},
+  {repo:"mini-rts",name:"迷你即時戰略",cat:"遊戲"},
+  {repo:"drift-racing",name:"甩尾賽車",cat:"遊戲"},
+  {repo:"roguelike",name:"Roguelike 地城",cat:"遊戲"},
+  {repo:"chess-engine",name:"西洋棋引擎",cat:"遊戲"},
+  {repo:"go-9x9",name:"九路圍棋",cat:"遊戲"},
+  {repo:"bridge-game",name:"橋牌遊戲",cat:"遊戲"},
+  {repo:"flight-2d",name:"2D 飛行遊戲",cat:"遊戲"},
+  {repo:"submarine-sonar",name:"潛艇聲納",cat:"遊戲"},
+  {repo:"station-docking",name:"太空站對接",cat:"遊戲"},
+  {repo:"terrain-generator",name:"地形生成器",cat:"生成藝術"},
+  {repo:"proc-city-3d",name:"程序化 3D 城市",cat:"生成藝術"},
+  {repo:"lsystem-plants",name:"L 系統植物",cat:"生成藝術"},
+  {repo:"voronoi-art",name:"Voronoi 藝術",cat:"生成藝術"},
+  {repo:"flow-field",name:"流場藝術",cat:"生成藝術"},
+  {repo:"model-viewer",name:"3D 模型檢視器",cat:"生成藝術"},
+  {repo:"voxel-editor",name:"體素編輯器",cat:"生成藝術"},
+  {repo:"shader-playground",name:"著色器遊樂場",cat:"生成藝術"},
+  {repo:"iso-city",name:"等角城市",cat:"生成藝術"},
+  {repo:"calligraphy-brush",name:"書法筆刷",cat:"生成藝術"},
+  {repo:"modular-synth",name:"模組合成器",cat:"音訊"},
+  {repo:"spectrum-analyzer",name:"頻譜分析儀",cat:"音訊"},
+  {repo:"pitch-tuner-pro",name:"音高調音器",cat:"音訊"},
+  {repo:"convolution-reverb",name:"捲積殘響",cat:"音訊"},
+  {repo:"beat-tracker",name:"節拍追蹤",cat:"音訊"},
+  {repo:"voice-changer",name:"變聲器",cat:"音訊"},
+  {repo:"midi-sequencer",name:"MIDI 音序器",cat:"音訊"},
+  {repo:"physical-instruments",name:"物理建模樂器",cat:"音訊"},
+  {repo:"spatial-audio",name:"空間音訊",cat:"音訊"},
+  {repo:"sheet-music-maker",name:"樂譜製作器",cat:"音樂創作"},
+  {repo:"molecule-3d",name:"3D 分子",cat:"化學生物"},
+  {repo:"chem-equilibrium",name:"化學平衡",cat:"化學生物"},
+  {repo:"dna-translation",name:"DNA 轉譯",cat:"化學生物"},
+  {repo:"protein-folding",name:"蛋白質摺疊",cat:"化學生物"},
+  {repo:"ecosystem-sim",name:"生態系模擬",cat:"化學生物"},
+  {repo:"sir-epidemic",name:"SIR 傳染病模型",cat:"化學生物"},
+  {repo:"neuron-model",name:"神經元模型",cat:"化學生物"},
+  {repo:"photosynthesis",name:"光合作用",cat:"化學生物"},
+  {repo:"evolution-tree",name:"演化樹",cat:"化學生物"},
+  {repo:"microscope-world",name:"顯微鏡世界",cat:"化學生物"},
+  /* ---- Batch C：工程／地理數據／策略／認知／醫學／太空／文化／前衛（80） ---- */
+  {repo:"bridge-builder",name:"橋樑建造",cat:"模擬物理"},
+  {repo:"circuit-sim",name:"電路模擬",cat:"電腦科學"},
+  {repo:"signal-lab",name:"訊號處理",cat:"電腦科學"},
+  {repo:"pid-control",name:"PID 倒單擺",cat:"模擬物理"},
+  {repo:"fem-toy",name:"有限元素",cat:"模擬物理"},
+  {repo:"quaternion-viz",name:"四元數",cat:"學習"},
+  {repo:"topology-surfaces",name:"拓撲曲面",cat:"學習"},
+  {repo:"diffeq-plot",name:"微分方程",cat:"學習"},
+  {repo:"probability-lab",name:"機率分布",cat:"學習"},
+  {repo:"crypto-lab",name:"密碼學",cat:"電腦科學"},
+  {repo:"flight-routes-3d",name:"全球航線",cat:"工具"},
+  {repo:"sea-level-tw",name:"海平面上升",cat:"台灣資料"},
+  {repo:"migration-sankey",name:"人口遷移",cat:"台灣資料"},
+  {repo:"flight-radar-sim",name:"航班雷達",cat:"工具"},
+  {repo:"fault-3d",name:"斷層 3D",cat:"台灣資料"},
+  {repo:"reservoir-sim",name:"水庫調度",cat:"模擬物理"},
+  {repo:"power-grid",name:"電網調度",cat:"模擬物理"},
+  {repo:"traffic-flow",name:"交通流",cat:"模擬物理"},
+  {repo:"urban-heat",name:"都市熱島",cat:"模擬物理"},
+  {repo:"tsp-optimizer",name:"路線最佳化",cat:"演算法AI"},
+  {repo:"poker-equity",name:"撲克勝率",cat:"遊戲"},
+  {repo:"stock-exchange-sim",name:"交易所訂單簿",cat:"生活"},
+  {repo:"auction-theory",name:"拍賣理論",cat:"學習"},
+  {repo:"game-theory",name:"賽局理論",cat:"學習"},
+  {repo:"supply-chain",name:"供應鏈啤酒遊戲",cat:"學習"},
+  {repo:"election-sim",name:"選舉制度",cat:"學習"},
+  {repo:"pandemic-policy",name:"疫情政策",cat:"化學生物"},
+  {repo:"mars-colony",name:"火星殖民",cat:"遊戲"},
+  {repo:"deep-sea",name:"深海探險",cat:"遊戲"},
+  {repo:"archaeology",name:"考古挖掘",cat:"學習"},
+  {repo:"handwriting-recog",name:"手寫辨識",cat:"演算法AI"},
+  {repo:"speech-synth",name:"語音合成",cat:"音訊"},
+  {repo:"bilingual-reader",name:"對照閱讀",cat:"學習"},
+  {repo:"memory-palace",name:"記憶宮殿",cat:"學習"},
+  {repo:"puzzle-generator",name:"謎題產生",cat:"遊戲"},
+  {repo:"rubiks-cube",name:"魔術方塊",cat:"遊戲"},
+  {repo:"sokoban",name:"推箱子",cat:"遊戲"},
+  {repo:"chess-puzzles",name:"西洋棋謎題",cat:"遊戲"},
+  {repo:"go-tsumego",name:"圍棋死活",cat:"遊戲"},
+  {repo:"speed-reader",name:"速讀訓練",cat:"學習"},
+  {repo:"ecg-sim",name:"心電圖",cat:"化學生物"},
+  {repo:"drug-kinetics",name:"藥物代謝",cat:"化學生物"},
+  {repo:"optical-illusions",name:"視覺錯覺",cat:"學習"},
+  {repo:"colorblind-sim",name:"色盲模擬",cat:"工具"},
+  {repo:"hearing-test",name:"聽力測試",cat:"工具"},
+  {repo:"reaction-lab",name:"反應實驗",cat:"學習"},
+  {repo:"balance-game",name:"平衡遊戲",cat:"遊戲"},
+  {repo:"breathing-trainer",name:"呼吸訓練",cat:"生活"},
+  {repo:"posture-check",name:"姿勢檢測",cat:"生活"},
+  {repo:"first-aid-sim",name:"急救模擬",cat:"生活"},
+  {repo:"rocket-landing",name:"星艦著陸",cat:"遊戲"},
+  {repo:"satellite-design",name:"衛星軌道",cat:"天文"},
+  {repo:"moon-base",name:"月球基地",cat:"遊戲"},
+  {repo:"mars-delay",name:"深空延遲",cat:"天文"},
+  {repo:"space-debris",name:"太空垃圾",cat:"天文"},
+  {repo:"exoplanet-atmosphere",name:"系外大氣",cat:"天文"},
+  {repo:"wormhole-viz",name:"蟲洞",cat:"天文"},
+  {repo:"relativity-sim",name:"相對論",cat:"模擬物理"},
+  {repo:"dyson-swarm",name:"戴森球",cat:"遊戲"},
+  {repo:"seti-decoder",name:"外星訊號",cat:"遊戲"},
+  {repo:"oracle-bones",name:"甲骨文",cat:"學習"},
+  {repo:"old-map-overlay",name:"古地圖疊加",cat:"台灣資料"},
+  {repo:"family-tree",name:"族譜",cat:"工具"},
+  {repo:"calendar-converter",name:"曆法轉換",cat:"工具"},
+  {repo:"tw-currency-history",name:"貨幣演變",cat:"台灣資料"},
+  {repo:"dougong-3d",name:"斗拱榫卯",cat:"生成藝術"},
+  {repo:"calligraphy-evolution",name:"字體演變",cat:"學習"},
+  {repo:"dialect-map",name:"方言地圖",cat:"台灣資料"},
+  {repo:"indigenous-languages",name:"原住民族語",cat:"學習"},
+  {repo:"festival-calendar",name:"節慶日曆",cat:"台灣資料"},
+  {repo:"dream-journal",name:"夢境日記",cat:"趣味"},
+  {repo:"mood-weather",name:"情緒天氣",cat:"生活"},
+  {repo:"habit-rpg",name:"習慣 RPG",cat:"遊戲"},
+  {repo:"focus-forest",name:"專注森林",cat:"工具"},
+  {repo:"life-simulator",name:"隨機人生",cat:"遊戲"},
+  {repo:"parallel-universe",name:"平行宇宙",cat:"趣味"},
+  {repo:"soundscape-mixer",name:"聲音地景",cat:"音訊"},
+  {repo:"sundial-clock",name:"日晷",cat:"天文"},
+  {repo:"perfume-designer",name:"調香師",cat:"趣味"},
+  {repo:"site-galaxy",name:"站點宇宙",cat:"旗艦"},
+  /* ---- 在此往下追加新站點：一行一筆 {repo,name,cat} 即可 ---- */
+];
+/* 分類：顏色 + 星星基礎大小（旗艦最大）。順序決定旋臂角度與清單分組順序。 */
+const CATEGORIES={
+  '旗艦':{color:'#ffd166',size:5.6},
+  '台灣資料':{color:'#5ec8ff',size:3.4},
+  '遊戲':{color:'#ff7ab6',size:3.5},
+  '音樂創作':{color:'#b48cff',size:3.3},
+  '學習':{color:'#7ee8a2',size:3.1},
+  '生活':{color:'#ffb37a',size:3.2},
+  '飲食':{color:'#ff9e64',size:3.3},
+  '趣味':{color:'#f7e26b',size:3.0},
+  '工具':{color:'#9be7ff',size:3.2},
+  '模擬物理':{color:'#6ba8ff',size:3.6},
+  '天文':{color:'#c9b8ff',size:3.6},
+  '演算法AI':{color:'#5effc3',size:3.5},
+  '電腦科學':{color:'#64d8cb',size:3.4},
+  '生成藝術':{color:'#ff8ff0',size:3.4},
+  '音訊':{color:'#ffa8d2',size:3.3},
+  '化學生物':{color:'#a8e063',size:3.4}
+};
+const BASE_URL='https://kavalan-whisky.github.io/';
+function urlFor(repo){return BASE_URL+repo+'/';}
+
+/* ---------- deterministic seeded helpers ---------- */
+function hashString(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ---------- layout: category = spiral arm / constellation ----------
+   Pure & deterministic: same input -> same coordinates.
+   x,y in world units, radius<=1 (y squashed 0.82 for a tilted disk). */
+function layoutSites(sites){
+  sites=sites||SITES;
+  const cats=Object.keys(CATEGORIES);
+  const groups={};cats.forEach(c=>groups[c]=[]);
+  sites.forEach(s=>{if(!groups[s.cat]){groups[s.cat]=[];cats.push(s.cat);}groups[s.cat].push(s);});
+  const out=[];
+  cats.forEach((cat,ci)=>{
+    const g=groups[cat],m=g.length;if(!m)return;
+    const baseAngle=ci/cats.length*Math.PI*2;
+    g.forEach((s,k)=>{
+      const rng=mulberry32(hashString(s.repo));
+      const frac=(k+0.5)/m;                       /* along the arm */
+      const radius=Math.min(0.98,Math.max(0.07,0.16+0.80*frac+(rng()-0.5)*0.07));
+      const angle=baseAngle+frac*1.85+(rng()-0.5)*0.16;  /* spiral twist + jitter */
+      const meta=CATEGORIES[cat]||{color:'#ffffff',size:3.2};
+      out.push({repo:s.repo,name:s.name,cat:s.cat,url:urlFor(s.repo),
+        x:Math.cos(angle)*radius,y:Math.sin(angle)*radius*0.82,
+        radius:radius,angle:angle,color:meta.color,
+        size:meta.size*(0.82+rng()*0.45),
+        phase:rng()*Math.PI*2,twinkle:0.7+rng()*1.6});
+    });
+  });
+  return out;
+}
+const stars=layoutSites(SITES);
+const byRepo={};stars.forEach(s=>byRepo[s.repo]=s);
+function categoryCounts(){const c={};stars.forEach(s=>c[s.cat]=(c[s.cat]||0)+1);return c;}
+
+/* ---------- state ---------- */
+const mq=(typeof window!=='undefined'&&window.matchMedia)?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+const state={
+  query:'',matches:stars.slice(),
+  activeCats:new Set(Object.keys(CATEGORIES)),
+  selected:null,hover:null,listView:false,
+  view:{cx:0,cy:0,scale:1},
+  canvasW:800,canvasH:600,
+  reducedMotion:!!(mq&&mq.matches),
+  lastFlyTarget:null
+};
+
+/* ---------- search / filter logic (pure-ish, testable) ---------- */
+function normalize(s){return String(s||'').toLowerCase().replace(/[\s\-_]/g,'');}
+function searchSites(q,list){
+  list=list||stars;const nq=normalize(q);
+  if(!nq)return list.slice();
+  return list.filter(s=>normalize(s.name).includes(nq)||normalize(s.repo).includes(nq)||normalize(s.cat).includes(nq));
+}
+function isCatVisible(s){return state.activeCats.has(s.cat);}
+function visibleStars(){return stars.filter(isCatVisible);}
+function listedStars(){const m=new Set(state.matches.map(s=>s.repo));return stars.filter(s=>isCatVisible(s)&&m.has(s.repo));}
+function isMatch(s){return !state.query||state.matches.some(m=>m.repo===s.repo);}
+
+/* ---------- view transform ---------- */
+function baseScale(){return Math.min(state.canvasW,state.canvasH)/2.25;}
+function worldToScreen(x,y){
+  const b=baseScale()*state.view.scale;
+  return{x:state.canvasW/2+(x-state.view.cx)*b,y:state.canvasH/2+(y-state.view.cy)*b};
+}
+function screenToWorld(px,py){
+  const b=baseScale()*state.view.scale;
+  return{x:state.view.cx+(px-state.canvasW/2)/b,y:state.view.cy+(py-state.canvasH/2)/b};
+}
+function clampScale(k){return Math.min(6,Math.max(0.4,k));}
+function zoomBy(factor,px,py){
+  if(px===undefined){px=state.canvasW/2;py=state.canvasH/2;}
+  const before=screenToWorld(px,py);
+  state.view.scale=clampScale(state.view.scale*factor);
+  const b=baseScale()*state.view.scale;
+  state.view.cx=before.x-(px-state.canvasW/2)/b;
+  state.view.cy=before.y-(py-state.canvasH/2)/b;
+  draw();return state.view.scale;
+}
+function panBy(dxPx,dyPx){
+  const b=baseScale()*state.view.scale;
+  state.view.cx-=dxPx/b;state.view.cy-=dyPx/b;draw();
+  return state.view;
+}
+function resetView(){cancelFly();state.view={cx:0,cy:0,scale:1};state.selected=null;hideTooltip();draw();return state.view;}
+let flyAnim=null;
+function cancelFly(){if(flyAnim&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(flyAnim);flyAnim=null;}
+function flyTo(star,opts){
+  opts=opts||{};if(!star)return null;
+  if(typeof star==='string')star=byRepo[star];if(!star)return null;
+  state.selected=star;state.lastFlyTarget=star.repo;
+  const target={cx:star.x,cy:star.y,scale:clampScale(opts.scale||2.3)};
+  cancelFly();
+  if(opts.instant||state.reducedMotion||typeof requestAnimationFrame!=='function'){
+    state.view=target;draw();return star;
+  }
+  const from={cx:state.view.cx,cy:state.view.cy,scale:state.view.scale};
+  const t0=(typeof performance!=='undefined'?performance.now():Date.now()),dur=650;
+  const step=function(now){
+    const t=Math.min(1,((now||Date.now())-t0)/dur),e=1-Math.pow(1-t,3);
+    state.view={cx:from.cx+(target.cx-from.cx)*e,cy:from.cy+(target.cy-from.cy)*e,scale:from.scale+(target.scale-from.scale)*e};
+    draw();
+    if(t<1)flyAnim=requestAnimationFrame(step);else flyAnim=null;
+  };
+  flyAnim=requestAnimationFrame(step);
+  return star;
+}
+function hitTest(px,py){
+  let best=null,bestD=Infinity;
+  visibleStars().forEach(s=>{
+    const p=worldToScreen(s.x,s.y),d=Math.hypot(p.x-px,p.y-py);
+    const thresh=Math.max(15,s.size*state.view.scale+7);
+    if(d<=thresh&&d<bestD){best=s;bestD=d;}
+  });
+  return best;
+}
+function openStar(star){
+  if(typeof star==='string')star=byRepo[star];if(!star)return null;
+  state.selected=star;
+  if(typeof window!=='undefined'&&window.open)window.open(star.url,'_blank','noopener');
+  return star.url;
+}
+
+/* ---------- DOM ---------- */
+const $=id=>document.getElementById(id);
+const canvas=$('galaxy'),tooltip=$('tooltip'),countEl=$('count'),chipsEl=$('chips'),
+      resultsEl=$('results'),listEl=$('listView'),mapWrap=$('mapWrap'),searchEl=$('search'),hintEl=$('hint');
+let ctx=null;try{ctx=canvas.getContext('2d');}catch(e){ctx=null;}
+
+/* decorative background stars (seeded, world space) */
+const bgStars=(()=>{const rng=mulberry32(20261214),arr=[];
+  for(let i=0;i<260;i++){const a=rng()*Math.PI*2,r=Math.sqrt(rng())*1.18;
+    arr.push({x:Math.cos(a)*r,y:Math.sin(a)*r*0.82,size:0.5+rng()*1.3,phase:rng()*6.28,tw:0.5+rng()*1.5});}
+  return arr;})();
+
+function resize(){
+  const w=canvas.clientWidth||mapWrap.clientWidth||800;
+  const h=canvas.clientHeight||600;
+  state.canvasW=w;state.canvasH=h;
+  const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  draw();
+}
+
+function draw(now){
+  if(!ctx)return false;
+  const w=state.canvasW,h=state.canvasH,dpr=(window.devicePixelRatio||1);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const g=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.max(w,h)*0.7);
+  g.addColorStop(0,'#141238');g.addColorStop(0.45,'#080922');g.addColorStop(1,'#03030d');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  const t=state.reducedMotion?0:((now||0)/1000);
+  /* spiral guide arms */
+  ctx.save();ctx.globalAlpha=0.10;ctx.strokeStyle='#8fa2ff';ctx.lineWidth=1;
+  for(let arm=0;arm<4;arm++){ctx.beginPath();
+    for(let i=0;i<=60;i++){const f=i/60,r=0.08+f*0.92,a=arm*Math.PI/2+f*2.4;
+      const p=worldToScreen(Math.cos(a)*r,Math.sin(a)*r*0.82);
+      i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);}
+    ctx.stroke();}
+  ctx.restore();
+  /* core glow */
+  const core=worldToScreen(0,0),cr=baseScale()*state.view.scale*0.20;
+  const cg=ctx.createRadialGradient(core.x,core.y,0,core.x,core.y,Math.max(8,cr));
+  cg.addColorStop(0,'rgba(255,225,160,0.55)');cg.addColorStop(1,'rgba(255,225,160,0)');
+  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(core.x,core.y,Math.max(8,cr),0,6.2832);ctx.fill();
+  /* background stars */
+  bgStars.forEach(s=>{const p=worldToScreen(s.x,s.y);
+    if(p.x<-4||p.y<-4||p.x>w+4||p.y>h+4)return;
+    ctx.globalAlpha=state.reducedMotion?0.55:0.35+0.3*(0.5+0.5*Math.sin(t*s.tw+s.phase));
+    ctx.fillStyle='#cdd6ff';ctx.beginPath();ctx.arc(p.x,p.y,s.size,0,6.2832);ctx.fill();});
+  ctx.globalAlpha=1;
+  const vis=visibleStars(),searching=!!state.query;
+  /* constellation lines per category */
+  Object.keys(CATEGORIES).forEach(cat=>{
+    if(!state.activeCats.has(cat))return;
+    const g2=vis.filter(s=>s.cat===cat).sort((a,b)=>a.radius-b.radius);
+    if(g2.length<2)return;
+    ctx.save();ctx.strokeStyle=CATEGORIES[cat].color;ctx.globalAlpha=searching?0.10:0.22;ctx.lineWidth=1;
+    ctx.beginPath();g2.forEach((s,i)=>{const p=worldToScreen(s.x,s.y);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);});
+    ctx.stroke();ctx.restore();
+  });
+  /* site stars */
+  vis.forEach(s=>{
+    const p=worldToScreen(s.x,s.y);
+    if(p.x<-30||p.y<-30||p.x>w+30||p.y>h+30)return;
+    const matched=isMatch(s);
+    const tw=state.reducedMotion?1:0.82+0.28*Math.sin(t*s.twinkle+s.phase);
+    const r=Math.max(1.4,s.size*Math.sqrt(state.view.scale)*tw*(matched&&searching?1.35:1));
+    ctx.save();
+    ctx.globalAlpha=searching&&!matched?0.16:1;
+    ctx.shadowColor=s.color;ctx.shadowBlur=matched?16:10;
+    ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(p.x,p.y,r,0,6.2832);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,0.9)';
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(0.7,r*0.38),0,6.2832);ctx.fill();
+    if(state.selected&&state.selected.repo===s.repo){
+      ctx.strokeStyle='#ffffff';ctx.lineWidth=1.6;ctx.beginPath();
+      ctx.arc(p.x,p.y,r+6+ (state.reducedMotion?0:2*Math.sin(t*3)),0,6.2832);ctx.stroke();}
+    const showLabel=(state.hover&&state.hover.repo===s.repo)||(state.selected&&state.selected.repo===s.repo)
+      ||(searching&&matched&&state.matches.length<=16)||state.view.scale>=2.6;
+    if(showLabel&&matched){
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle='#eef0ff';
+      ctx.shadowColor='#000';ctx.shadowBlur=4;
+      ctx.fillText(s.name,p.x+r+5,p.y+4);}
+    ctx.restore();
+  });
+  return true;
+}
+
+/* twinkle loop (skipped entirely under reduced motion) */
+let rafId=null;
+function loop(now){draw(now);if(!state.reducedMotion&&!state.listView)rafId=requestAnimationFrame(loop);else rafId=null;}
+function startLoop(){if(state.reducedMotion||typeof requestAnimationFrame!=='function'){draw(0);return;}
+  if(rafId===null&&!state.listView)rafId=requestAnimationFrame(loop);}
+function stopLoop(){if(rafId!==null&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(rafId);rafId=null;}
+
+/* ---------- UI rendering ---------- */
+function updateCount(){
+  countEl.innerHTML='共 <b>'+SITES.length+'</b> 個站點 · 顯示 '+visibleStars().length+
+    (state.query?' · 符合搜尋 '+state.matches.length:'');
+}
+function renderChips(){
+  const counts=categoryCounts();chipsEl.innerHTML='';
+  const all=document.createElement('button');all.type='button';all.className='chip';all.textContent='全部';
+  all.setAttribute('aria-pressed',state.activeCats.size===Object.keys(CATEGORIES).length?'true':'false');
+  all.addEventListener('click',()=>{state.activeCats=new Set(Object.keys(CATEGORIES));refresh();});
+  chipsEl.appendChild(all);
+  Object.keys(CATEGORIES).forEach(cat=>{
+    const b=document.createElement('button');b.type='button';
+    b.className='chip'+(state.activeCats.has(cat)?'':' off');
+    b.dataset.cat=cat;b.setAttribute('aria-pressed',state.activeCats.has(cat)?'true':'false');
+    b.innerHTML='<span class="dot" style="background:'+CATEGORIES[cat].color+'"></span>'+cat+'<span class="n">'+(counts[cat]||0)+'</span>';
+    b.addEventListener('click',()=>toggleCategory(cat));
+    chipsEl.appendChild(b);
+  });
+}
+function renderResults(){
+  resultsEl.innerHTML='';
+  if(!state.query)return;
+  if(!state.matches.length){
+    const s=document.createElement('span');s.className='more';s.textContent='找不到符合「'+state.query+'」的站點。';
+    resultsEl.appendChild(s);return;
+  }
+  state.matches.slice(0,12).forEach(s=>{
+    const b=document.createElement('button');b.type='button';
+    b.textContent=s.name+' · '+s.cat;b.dataset.repo=s.repo;
+    b.addEventListener('click',()=>{if(state.listView)setListView(false);flyTo(s);showTooltipFor(s);});
+    resultsEl.appendChild(b);
+  });
+  if(state.matches.length>12){
+    const s=document.createElement('span');s.className='more';
+    s.textContent='…還有 '+(state.matches.length-12)+' 個（清單檢視可看全部）';resultsEl.appendChild(s);
+  }
+}
+function renderList(){
+  listEl.innerHTML='';
+  const listed=listedStars();
+  if(!listed.length){listEl.innerHTML='<p class="empty">目前篩選下沒有站點。請清除搜尋或重新開啟分類。</p>';return;}
+  Object.keys(CATEGORIES).forEach(cat=>{
+    const g=listed.filter(s=>s.cat===cat);if(!g.length)return;
+    const h=document.createElement('h3');
+    h.innerHTML='<span class="dot" style="background:'+CATEGORIES[cat].color+'"></span>'+cat+'<span class="n">（'+g.length+'）</span>';
+    listEl.appendChild(h);
+    const ul=document.createElement('ul');
+    g.forEach(s=>{
+      const li=document.createElement('li'),a=document.createElement('a');
+      a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';
+      a.innerHTML='';a.appendChild(document.createTextNode(s.name));
+      const sm=document.createElement('small');sm.textContent=s.repo+' · '+s.url;a.appendChild(sm);
+      li.appendChild(a);ul.appendChild(li);
+    });
+    listEl.appendChild(ul);
+  });
+}
+function refresh(){renderChips();renderResults();renderList();updateCount();draw();}
+
+function toggleCategory(cat){
+  if(state.activeCats.has(cat))state.activeCats.delete(cat);else state.activeCats.add(cat);
+  refresh();return state.activeCats.has(cat);
+}
+function setQuery(q,opts){
+  opts=opts||{};state.query=String(q||'').trim();
+  state.matches=searchSites(state.query);
+  refresh();
+  if(state.query&&state.matches.length&&opts.fly!==false){
+    const first=state.matches.find(s=>isCatVisible(s))||state.matches[0];
+    flyTo(first,{instant:!!opts.instant});
+  }
+  return state.matches;
+}
+function setListView(on){
+  state.listView=!!on;
+  listEl.hidden=!state.listView;mapWrap.hidden=state.listView;hintEl.hidden=state.listView;
+  $('viewMap').classList.toggle('on',!state.listView);
+  $('viewList').classList.toggle('on',state.listView);
+  $('viewMap').setAttribute('aria-pressed',String(!state.listView));
+  $('viewList').setAttribute('aria-pressed',String(state.listView));
+  if(state.listView){stopLoop();renderList();}
+  else{resize();startLoop();}
+  return state.listView;
+}
+
+/* ---------- tooltip ---------- */
+function showTooltip(star,px,py){
+  if(!star){hideTooltip();return;}
+  tooltip.innerHTML='<div class="tname"></div><div class="tmeta"></div>';
+  tooltip.querySelector('.tname').textContent=star.name;
+  tooltip.querySelector('.tmeta').textContent=star.cat+' · '+star.repo+'（點擊開啟）';
+  tooltip.hidden=false;
+  const w=state.canvasW;
+  tooltip.style.left=Math.min(w-70,Math.max(70,px))+'px';
+  tooltip.style.top=Math.max(52,py)+'px';
+}
+function showTooltipFor(star){const p=worldToScreen(star.x,star.y);showTooltip(star,p.x,p.y);}
+function hideTooltip(){tooltip.hidden=true;}
+
+/* ---------- pointer interaction: pan / pinch / hover / tap / click ---------- */
+const pointers=new Map();let dragMoved=0,lastPinch=0,downAt=0,downStar=null;
+function evtPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+canvas.addEventListener('pointerdown',e=>{
+  cancelFly();pointers.set(e.pointerId,evtPos(e));dragMoved=0;downAt=Date.now();
+  const p=evtPos(e);downStar=hitTest(p.x,p.y);
+  if(pointers.size===2){const pts=[...pointers.values()];lastPinch=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);}
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+});
+canvas.addEventListener('pointermove',e=>{
+  const p=evtPos(e);
+  if(pointers.has(e.pointerId)){
+    const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,p);
+    if(pointers.size===2){
+      const pts=[...pointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      if(lastPinch>0&&d>0)zoomBy(d/lastPinch,(pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
+      lastPinch=d;dragMoved+=10;hideTooltip();return;
+    }
+    const dx=p.x-prev.x,dy=p.y-prev.y;dragMoved+=Math.abs(dx)+Math.abs(dy);
+    if(dragMoved>4){panBy(dx,dy);hideTooltip();}
+    return;
+  }
+  if(e.pointerType==='mouse'||!e.pointerType){   /* hover */
+    const s=hitTest(p.x,p.y);state.hover=s;
+    canvas.style.cursor=s?'pointer':'grab';
+    if(s)showTooltip(s,p.x,p.y);else hideTooltip();
+    draw();
+  }
+});
+function endPointer(e){
+  const wasDown=pointers.has(e.pointerId);pointers.delete(e.pointerId);
+  if(pointers.size<2)lastPinch=0;
+  if(!wasDown||dragMoved>6||Date.now()-downAt>600)return;   /* it was a drag */
+  const p=evtPos(e),s=hitTest(p.x,p.y)||downStar;
+  if(!s){state.selected=null;hideTooltip();draw();return;}
+  const isTouch=e.pointerType==='touch'||e.pointerType==='pen';
+  if(isTouch&&(!state.selected||state.selected.repo!==s.repo)){
+    state.selected=s;showTooltip(s,p.x,p.y);draw();   /* first tap: tooltip */
+  }else{
+    state.selected=s;showTooltip(s,p.x,p.y);openStar(s);  /* click / second tap: open */
+  }
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);lastPinch=0;});
+canvas.addEventListener('pointerleave',()=>{state.hover=null;hideTooltip();draw();});
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();cancelFly();const p=evtPos(e);
+  zoomBy(Math.exp(-e.deltaY*0.0012),p.x,p.y);
+},{passive:false});
+canvas.addEventListener('keydown',e=>{
+  const step=60;
+  if(e.key==='ArrowLeft'){panBy(step,0);e.preventDefault();}
+  else if(e.key==='ArrowRight'){panBy(-step,0);e.preventDefault();}
+  else if(e.key==='ArrowUp'){panBy(0,step);e.preventDefault();}
+  else if(e.key==='ArrowDown'){panBy(0,-step);e.preventDefault();}
+  else if(e.key==='+'||e.key==='='){zoomBy(1.25);}
+  else if(e.key==='-'||e.key==='_'){zoomBy(0.8);}
+  else if(e.key==='0'){resetView();}
+  else if(e.key==='Enter'&&state.selected){openStar(state.selected);}
+});
+
+/* ---------- controls wiring ---------- */
+searchEl.addEventListener('input',()=>setQuery(searchEl.value));
+$('clearSearch').addEventListener('click',()=>{searchEl.value='';setQuery('');searchEl.focus();});
+$('viewMap').addEventListener('click',()=>setListView(false));
+$('viewList').addEventListener('click',()=>setListView(true));
+$('zoomIn').addEventListener('click',()=>zoomBy(1.35));
+$('zoomOut').addEventListener('click',()=>zoomBy(1/1.35));
+$('zoomReset').addEventListener('click',()=>resetView());
+if(typeof window!=='undefined')window.addEventListener('resize',resize);
+if(mq&&mq.addEventListener)mq.addEventListener('change',e=>{
+  state.reducedMotion=!!e.matches;if(state.reducedMotion){stopLoop();draw(0);}else startLoop();
+});
+
+/* ---------- init ---------- */
+refresh();resize();startLoop();
+
+/* test / integration hook */
+window.__app={SITES,CATEGORIES,BASE_URL,stars,state,urlFor,layoutSites,searchSites,
+  visibleStars,listedStars,categoryCounts,normalize,hashString,mulberry32,
+  worldToScreen,screenToWorld,hitTest,zoomBy,panBy,resetView,flyTo,openStar,
+  toggleCategory,setQuery,setListView,showTooltip,hideTooltip,draw,resize,isMatch,byRepo};
+</script>
+</body>
+</html>
