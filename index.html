@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>站點宇宙地圖 Site Galaxy</title>
-<meta name="description" content="所有 Kavalan-Whisky 網站化作一座螺旋星系：每站一星，拖曳平移、縮放、搜尋飛向星星，點擊開啟站點。">
+<meta name="description" content="所有 WhiskyBoss 網站化作一座螺旋星系：每站一星，拖曳平移、縮放、搜尋飛向星星，點擊開啟站點。">
 <style>
 :root{--bg:#05060f;--panel:#10122b;--panel2:#0a0b20;--ink:#eef0ff;--mut:#a6abd6;--acc:#ffd166;--acc2:#5ec8ff;--line:#2a2c5e;--radius:16px}
 *{box-sizing:border-box}
@@ -87,7 +87,7 @@ footer{color:var(--mut);font-size:.85rem;margin-top:22px;border-top:1px solid va
 </section>
 
 <footer>
-<p><b>免責聲明：</b>本站為個人非營利作品，僅供教育與資訊用途。星圖中星星的位置、大小與星座連線皆為藝術化示意，不代表站點的重要性、品質或任何真實天文位置；各連結指向 Kavalan-Whisky 在 GitHub Pages 上的個人站點，內容以各站實際頁面為準，可能隨時更新、更名或下線，本站不保證連結永遠有效。點擊連結將在新分頁開啟外部網站。</p>
+<p><b>免責聲明：</b>本站為個人非營利作品，僅供教育與資訊用途。星圖中星星的位置、大小與星座連線皆為藝術化示意，不代表站點的重要性、品質或任何真實天文位置；各連結指向 WhiskyBoss 在 GitHub Pages 上的個人站點，內容以各站實際頁面為準，可能隨時更新、更名或下線，本站不保證連結永遠有效。點擊連結將在新分頁開啟外部網站。</p>
 <p>新增站點只需在原始碼的 <code>SITES</code> 陣列加一行 <code>{repo, name, cat}</code>，星星位置會自動以 repo 名稱種子產生。</p>
 </footer>
 </div>
@@ -97,7 +97,7 @@ footer{color:var(--mut);font-size:.85rem;margin-top:22px;border-top:1px solid va
 /* ================================================================
    SITES —— 站點清單（要加新站，往這個陣列加一行即可）
    每筆：{repo:'GitHub repo 名', name:'中文站名', cat:'分類'}
-   網址自動推導：https://kavalan-whisky.github.io/<repo>/
+   網址自動推導：https://whiskyboss.github.io/<repo>/
    分類須為下方 CATEGORIES 之一；新分類先在 CATEGORIES 加顏色。
    ================================================================ */
 const SITES=[
@@ -1174,7 +1174,7 @@ const CATEGORIES={
   '台灣進階':{color:'#dced82',size:3.3},
   '終章':{color:'#df82ed',size:4.6}
 };
-const BASE_URL='https://kavalan-whisky.github.io/';
+const BASE_URL='https://whiskyboss.github.io/';
 function urlFor(repo){return BASE_URL+repo+'/';}
 
 /* ---------- deterministic seeded helpers ---------- */
